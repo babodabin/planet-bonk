@@ -15,6 +15,9 @@
 
   // 소리 크기: 기본은 작게
   const VOLS=['low','mid','high'];
+  // 가라앉기: 쏠 때마다 행성이 내려오는 정도를 고름 (기본 NORMAL)
+  const SINKS=['normal','slow','off'];
+  function sinking(){ try{ const v=localStorage.getItem('pb-sink'); return SINKS.includes(v) ? v : 'normal'; }catch(e){ return 'normal'; } }
   function volume(){ try{ const v=localStorage.getItem('pb-vol'); return VOLS.includes(v) ? v : 'low'; }catch(e){ return 'low'; } }
 
   const canVibrate = typeof navigator!=='undefined' && typeof navigator.vibrate==='function';
@@ -116,6 +119,16 @@
       if(onChange) onChange('volume', v);
     });
     vr.append(vn, vb); list.insertBefore(vr, list.children[2]||null);
+    const sr=document.createElement('div'); sr.className='jpi-row';
+    const sn=document.createElement('span'); sn.textContent='Planets sink';
+    const sb=document.createElement('button'); sb.className='jpi-toggle'; sb.textContent=sinking().toUpperCase();
+    sb.addEventListener('click', ()=>{
+      const v=SINKS[(SINKS.indexOf(sinking())+1)%SINKS.length];
+      try{ localStorage.setItem('pb-sink', v); }catch(e){}
+      sb.textContent=v.toUpperCase();
+      if(onChange) onChange('sinking', v);
+    });
+    sr.append(sn, sb); list.insertBefore(sr, vr.nextSibling);
     if(help){
       const b=document.createElement('button'); b.className='jpi-extra'; b.textContent=help.title;
       b.addEventListener('click', ()=>openHelp(help.title, help.lines));
@@ -146,5 +159,5 @@
     return true;
   }
 
-  window.JPI = { on, set, volume, vibrate, canVibrate, isOpen, modal, openSettings, openHelp, helpOnce };
+  window.JPI = { on, set, volume, sinking, vibrate, canVibrate, isOpen, modal, openSettings, openHelp, helpOnce };
 })();
