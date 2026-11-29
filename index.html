@@ -691,12 +691,13 @@ if('serviceWorker' in navigator){
   const SAVE_KEY='pb-save'; let saveCount=0;
   function saveProgress(){
     if(!running) return;
+    addTotal();
     PBSpace.save(); PBDaily.save();
     try{
       // 소수점은 3자리까지만 (저장 크기를 줄여 폰이 더 빨리·자주 디스크에 씀)
       const r3=v=>Math.round(v*1000)/1000;
       const slim=balls.map(b=>({ id:b.id, x:r3(b.x), y:r3(b.y), vx:r3(b.vx), vy:r3(b.vy), tier:b.tier, r:r3(b.r), armed:b.armed, dead:b.dead, sk:r3(b.sk||0) }));
-      const data={ sv:SAVE_VERSION, seed:gameSeed, rs:rngState, balls:slim, level, popped, until, queue, ballSeq, record, fw:W, fh:H, gd:gameDust, sh:shields, sg:shipsThisGame, jk:junk, ev:saveEvents() };
+      const data={ sv:SAVE_VERSION, seed:gameSeed, rs:rngState, balls:slim, level, popped, until, queue, ballSeq, record, fw:W, fh:H, gd:gameDust, sh:shields, sg:shipsThisGame, jk:junk, ev:saveEvents(), ct:counted };
       // 바로 앞 저장본을 남겨 둠 (새 저장이 깨지면 그걸로 되찾음)
       // 앞 저장본은 다섯 번에 한 번만 남김 (매번 두 벌씩 쓰면 저장이 느려짐)
       if(++saveCount%5===1){ const old=localStorage.getItem(SAVE_KEY); if(old && validSave(parseSave(old))) localStorage.setItem(SAVE_KEY+'-prev', old); }
@@ -756,13 +757,14 @@ if('serviceWorker' in navigator){
     // 난수 상태는 맨 마지막에 되돌림 (resetEvents가 난수를 써서 순서가 달라지지 않게)
     if(d.rs) rngState=Number(d.rs)|0; dailyWon=0; shipsThisGame=d.sg||0;
     shields=typeof d.sh==='number' ? d.sh : PBSpace.shields()+PBShip.extraShields();
+    counted=Number.isInteger(d.ct) && d.ct>=0 && d.ct<=popped ? d.ct : popped; ownedThisGame=[];
     renderQueue(); updateHUD();
   }
 
   function newGame(){
     balls=[]; particles=[]; pairCooldown.clear();
     newSeed(); resetEvents(); gameDust=0; dailyWon=0; shipsThisGame=0; shields=PBSpace.shields()+PBShip.extraShields();
-    level=1; popped=0; until=quotaFor(1);
+    level=1; popped=0; until=quotaFor(1); counted=0; ownedThisGame=[];
     queue=[]; refillQueue();
     running=true;
     updateHUD();
@@ -1076,6 +1078,7 @@ if('serviceWorker' in navigator){
 
   // 게임 오버: 이번 점수와 세계 순위만 크게. 지난 기록(TOP 5)은 RANKING → MY BEST에서 봄
   function endGame(){
+    addTotal();
     running=false;
     daily('game', 1); daily('score', popped);
     PBSpace.save(); PBDaily.save();
@@ -1088,7 +1091,8 @@ if('serviceWorker' in navigator){
       +'<div class="go-sub">SCORE · LEVEL '+level+'</div>'
       +(gameDust>0 ? '<div class="go-sub" style="color:#ffd98a">✦ '+gameDust+' STARDUST</div>' : '')
       +(dailyWon>0 ? '<div class="go-sub" style="color:#9fe0a6">DAILY GOAL ✦ '+dailyWon+'</div>' : '')
-      +(popped>prevBest && popped>0 ? '<div class="go-best">NEW BEST!</div>' : '<div class="go-sub">BEST '+record+'</div>');
+      +(popped>prevBest && popped>0 ? '<div class="go-best">NEW BEST!</div>' : '<div class="go-sub">BEST '+record+'</div>')
+      +(ownedThisGame.length ? '<div class="go-sub" style="color:#ffd98a">NEW IN MY SPACE: '+ownedThisGame.map(t=>PLANETS[t].name.toUpperCase()).join(', ')+'</div>' : '');
     overlayHint.style.display='none';
     startBtn.textContent='RETRY';
     startBtn.classList.remove('secondary'); startBtn.style.order='0';
@@ -1954,6 +1958,33 @@ if('serviceWorker' in navigator){
     const g=loadGuide();
     if(!g.includes(t)){ g.push(t); try{ localStorage.setItem(GUIDE_KEY, JSON.stringify(g)); }catch(e){} }
   }
+  // MY SPACE 행성: 모든 판의 점수를 모은 합계가 기준에 닿으면 하나씩 생김 (게임에서 처음 만나는 것과는 따로)
+  // 달과 지구(MY PLANET)는 처음부터 있음
+  const OWN_KEY='pb-own', TOTAL_KEY='pb-total';
+  const OWN_AT=[0,150,400,800,0,1500,2600,4200,6500,10000];
+  function loadOwn(){
+    try{ const g=JSON.parse(localStorage.getItem(OWN_KEY)); if(Array.isArray(g)) return g.filter(t=>Number.isInteger(t) && t>=0 && t<PLANETS.length); }catch(e){}
+    // 처음 한 번: 이미 MY SPACE에 있던 행성은 그대로 두고, 합계는 그 행성들의 기준부터 시작
+    const g=[...new Set([0,4,...loadGuide().filter(t=>Number.isInteger(t) && t>=0 && t<PLANETS.length)])];
+    try{ localStorage.setItem(OWN_KEY, JSON.stringify(g)); if(localStorage.getItem(TOTAL_KEY)===null) localStorage.setItem(TOTAL_KEY, String(Math.max(0,...g.map(t=>OWN_AT[t])))); }catch(e){}
+    return g;
+  }
+  function isOwned(t){ return loadOwn().includes(t); }
+  function totalScore(){ try{ const n=parseInt(localStorage.getItem(TOTAL_KEY)); return n>0 ? n : 0; }catch(e){ return 0; } }
+  function nextOwn(){ const own=loadOwn(); let best=null; for(let t=0;t<PLANETS.length;t++) if(!own.includes(t) && (best===null || OWN_AT[t]<OWN_AT[best])) best=t; return best===null ? null : { t:best, name:PLANETS[best].name, at:OWN_AT[best], total:totalScore() }; }
+  let counted=0, ownedThisGame=[];
+  // 이번 판 점수 중 아직 합계에 안 더한 만큼 더하고, 기준을 넘은 행성을 MY SPACE에 보냄
+  function addTotal(){
+    const d=popped-counted; if(d<=0) return; counted=popped;
+    const tot=totalScore()+d, own=loadOwn(), got=[];
+    for(let t=0;t<PLANETS.length;t++) if(!own.includes(t) && tot>=OWN_AT[t]){ own.push(t); got.push(t); }
+    try{ localStorage.setItem(TOTAL_KEY, String(tot)); if(got.length) localStorage.setItem(OWN_KEY, JSON.stringify(own)); }catch(e){}
+    if(got.length){
+      ownedThisGame.push(...got);
+      if(running){ toast={ text:'NEW IN MY SPACE: '+PLANETS[got[got.length-1]].name.toUpperCase(), color:'#ffd98a', life:1.8 }; sound(880,0.35,'sine',0.16); JPI.vibrate([20,40,20]); }
+    }
+  }
+  loadOwn();
   function foundCount(){ return loadGuide().filter(t=>t>=0 && t<PLANETS.length).length; }
   function renderGuideBtn(){
     document.getElementById('guide-btn').textContent=PBShip.ready() ? 'MY SPACE !' : 'MY SPACE';
@@ -2068,7 +2099,7 @@ if('serviceWorker' in navigator){
   document.getElementById('daily-btn').addEventListener('click', ()=>PBDaily.open());
   PBDaily.init(n=>{ PBSpace.earn(n); PBSpace.save(); });
   PBSpace.init({
-    PLANETS, FACTS, PERIOD, planetPainter, spinner, texture, padOf, rgba, seeded, sound, lockedIcon, isFound, markFound, openGuide, loadProgress,
+    PLANETS, FACTS, PERIOD, planetPainter, spinner, texture, padOf, rgba, seeded, sound, lockedIcon, isFound, markFound, isOwned, nextOwn, OWN_AT, totalScore, openGuide, loadProgress,
     record:()=>record,
     howToFind:t=>t===0 ? 'Play a game to discover this one.' : 'Reach LEVEL '+UNLOCK[t]+' to discover this one.',
     onClose(){ renderGuideBtn(); renderShip(false); }

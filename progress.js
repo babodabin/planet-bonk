@@ -89,7 +89,7 @@
   const tiers=v=>Array.isArray(v) && v.length<=10 && v.every(t=>isInt(t,9));
   const coord=v=>typeof v==='number' && Number.isFinite(v) && Math.abs(v)<10000;
   const CHECK={
-    'pb-record':v=>isInt(v,1e6), 'pb-dust':v=>isInt(v,1e7), 'pb-guide':tiers, 'pb-seen':tiers,
+    'pb-record':v=>isInt(v,1e6), 'pb-dust':v=>isInt(v,1e7), 'pb-guide':tiers, 'pb-seen':tiers, 'pb-own':tiers, 'pb-total':v=>isInt(v,1e9),
     'pb-lv':v=>map(v,x=>isInt(x,10)), 'pb-skin':v=>map(v,x=>isInt(x,2)), 'pb-ships':v=>map(v,x=>isInt(x,1e6)),
     'pb-last':v=>v && isInt(v.s,1e6) && isInt(v.l,1000),
     'pb-history':v=>Array.isArray(v) && v.length<=5 && v.every(g=>g && isInt(g.s,1e6) && isInt(g.l,1000) && /^\d{4}-\d\d-\d\d$/.test(g.d)),

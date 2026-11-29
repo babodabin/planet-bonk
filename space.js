@@ -84,7 +84,7 @@
     return Math.ceil(STEP[l-1]*(EXO.some(e=>e.id===id) ? 1.5 : 1));
   }
   function found(id){
-    if(/^p\d$/.test(id)) return id===EARTH || api.isFound(+id[1]);
+    if(/^p\d$/.test(id)) return id===EARTH || api.isOwned(+id[1]);
     if(SHIPS[id]) return (ships[id]||0)>0;
     return !!lv[id];
   }
@@ -108,7 +108,7 @@
     lv[id]=levelOf(id)+1; store(K.lv, lv);
     return true;
   }
-  function solarProgress(){ let n=0; for(let t=0;t<10;t++) if(api.isFound(t)) n+=Math.min(5, levelOf('p'+t)); return n; }
+  function solarProgress(){ let n=0; for(let t=0;t<10;t++) if(api.isOwned(t)) n+=Math.min(5, levelOf('p'+t)); return n; }
   function exoProgress(){ let n=0; for(const e of EXO) if(found(e.id)) n+=levelOf(e.id); return n; }
   function worldState(i){
     if(i===0) return { open:true };
@@ -357,7 +357,8 @@
     $('sp-name').textContent=WORLDS[page].name;
     $('sp-dust').textContent='✦ '+dust+' STARDUST';
     const st=worldState(page), hint=$('sp-hint'), lock=$('sp-lock');
-    hint.textContent = page===0 ? 'Tap your planets and ship. Swipe to see other worlds.' : WORLDS[page].about;
+    const nx=api.nextOwn();
+    hint.textContent = page===0 ? (nx ? 'Next planet: '+nx.name.toUpperCase()+' at '+nx.at.toLocaleString('en-US')+' total score (now '+nx.total.toLocaleString('en-US')+')' : 'All planets are here. Tap them to grow them.') : WORLDS[page].about;
     lock.style.display = st.open ? 'none' : 'block';
     if(!st.open){
       lock.innerHTML='<b>LOCKED</b><span></span>'+(st.of ? '<div class="sp-bar"><i></i></div><em></em>' : '');
@@ -428,9 +429,16 @@
     const wrap=el('div','pb-card'), cv=document.createElement('canvas'); cv.style.width=cv.style.height='90px';
     api.lockedIcon(cv, 90); wrap.appendChild(cv);
     const planet = /^p\d$/.test(id) ? +id[1] : -1;
-    const price = planet>=0 ? FIND_PLANET[planet] : FAR.some(f=>f.id===id) ? FIND_FAR : FIND_EXO;
+    // 태양계 행성은 망원경으로 못 찾음: 모은 점수 합계로만 생김
+    const price = planet>=0 ? 0 : FAR.some(f=>f.id===id) ? FIND_FAR : FIND_EXO;
     let close=()=>{};
-    if(planet>=0) wrap.appendChild(el('div','pb-fact', api.howToFind(planet)));
+    if(planet>=0){
+      const at=api.OWN_AT[planet], tot=api.totalScore();
+      wrap.appendChild(el('div','pb-fact', 'Collect '+at.toLocaleString('en-US')+' total score to bring '+api.PLANETS[planet].name+' here. Every game adds its score.'));
+      const box=el('div','sp-grow'), bar=el('div','sp-bar'), fill=document.createElement('i'); fill.style.width=Math.min(100,tot/at*100)+'%'; bar.appendChild(fill);
+      box.append(bar, el('div','sp-have', 'Total score: '+tot.toLocaleString('en-US')+' / '+at.toLocaleString('en-US')));
+      wrap.appendChild(box);
+    }
     if(price){
       wrap.appendChild(el('div','pb-fact', planet>=0 ? 'Or search with your telescope.' : 'Something is out there, far away. Search with your telescope?'));
       const box=el('div','sp-grow'), b=el('button','sp-buy','SEARCH  ✦ '+price); b.type='button'; b.disabled=dust<price;
