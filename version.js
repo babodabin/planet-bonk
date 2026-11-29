@@ -1,8 +1,9 @@
 // Planet Bonk — 버전은 이 한 줄만 바꾸면 화면 표시 · 오프라인 캐시 이름 · 업데이트 기록이 모두 따라감
-var APP_VERSION = '2.5';
+var APP_VERSION = '2.6';
 
 // 업데이트 기록 (위가 최신): [날짜, 버전, 바뀐 것]
 var APP_LOG = [
+  ['2026-11-29', '2.6', 'Planets join MY SPACE when you bonk two of them in a game. Big planets sometimes visit early in pairs with a gold ring: touch them together to keep them. The planet guide now shows every planet.'],
   ['2026-11-29', '2.5', 'MY SPACE planets now arrive when your total score (all games added up) reaches each goal. MY SPACE shows the next planet and how close you are.'],
   ['2026-11-29', '2.4.1', 'Updates no longer clear the offline files of other games on the same site (Planet Bonk 2).'],
   ['2026-11-29', '2.4', 'Choose how fast planets sink in SETTINGS (NORMAL, SLOW, OFF). Light planets now sink faster than heavy ones.'],

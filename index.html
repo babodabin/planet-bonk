@@ -237,6 +237,8 @@
     border:1px solid #2a2f2f; border-radius:8px; background:rgba(255,255,255,0.02); cursor:pointer;
   }
   .pb-cell:active { transform:scale(0.97); }
+  .pb-cell.dim canvas { opacity:0.35; filter:grayscale(0.6); }
+  .pb-cell.dim span { color:#7d8484; }
   .pb-cell.locked { cursor:default; }
   .pb-cell canvas { width:56px; height:56px; }
   .pb-cell span { font-family:-apple-system,'Segoe UI',sans-serif; font-size:11px; color:#c8cccc; }
@@ -691,13 +693,12 @@ if('serviceWorker' in navigator){
   const SAVE_KEY='pb-save'; let saveCount=0;
   function saveProgress(){
     if(!running) return;
-    addTotal();
     PBSpace.save(); PBDaily.save();
     try{
       // 소수점은 3자리까지만 (저장 크기를 줄여 폰이 더 빨리·자주 디스크에 씀)
       const r3=v=>Math.round(v*1000)/1000;
-      const slim=balls.map(b=>({ id:b.id, x:r3(b.x), y:r3(b.y), vx:r3(b.vx), vy:r3(b.vy), tier:b.tier, r:r3(b.r), armed:b.armed, dead:b.dead, sk:r3(b.sk||0) }));
-      const data={ sv:SAVE_VERSION, seed:gameSeed, rs:rngState, balls:slim, level, popped, until, queue, ballSeq, record, fw:W, fh:H, gd:gameDust, sh:shields, sg:shipsThisGame, jk:junk, ev:saveEvents(), ct:counted };
+      const slim=balls.map(b=>({ id:b.id, x:r3(b.x), y:r3(b.y), vx:r3(b.vx), vy:r3(b.vy), tier:b.tier, r:r3(b.r), armed:b.armed, dead:b.dead, sk:r3(b.sk||0), vis:b.vis?1:0 }));
+      const data={ sv:SAVE_VERSION, seed:gameSeed, rs:rngState, balls:slim, level, popped, until, queue, ballSeq, record, fw:W, fh:H, gd:gameDust, sh:shields, sg:shipsThisGame, jk:junk, ev:saveEvents() };
       // 바로 앞 저장본을 남겨 둠 (새 저장이 깨지면 그걸로 되찾음)
       // 앞 저장본은 다섯 번에 한 번만 남김 (매번 두 벌씩 쓰면 저장이 느려짐)
       if(++saveCount%5===1){ const old=localStorage.getItem(SAVE_KEY); if(old && validSave(parseSave(old))) localStorage.setItem(SAVE_KEY+'-prev', old); }
@@ -757,14 +758,14 @@ if('serviceWorker' in navigator){
     // 난수 상태는 맨 마지막에 되돌림 (resetEvents가 난수를 써서 순서가 달라지지 않게)
     if(d.rs) rngState=Number(d.rs)|0; dailyWon=0; shipsThisGame=d.sg||0;
     shields=typeof d.sh==='number' ? d.sh : PBSpace.shields()+PBShip.extraShields();
-    counted=Number.isInteger(d.ct) && d.ct>=0 && d.ct<=popped ? d.ct : popped; ownedThisGame=[];
+    ownedThisGame=[]; for(const b of balls) b.vis=b.vis===1 || b.vis===true;
     renderQueue(); updateHUD();
   }
 
   function newGame(){
     balls=[]; particles=[]; pairCooldown.clear();
     newSeed(); resetEvents(); gameDust=0; dailyWon=0; shipsThisGame=0; shields=PBSpace.shields()+PBShip.extraShields();
-    level=1; popped=0; until=quotaFor(1); counted=0; ownedThisGame=[];
+    level=1; popped=0; until=quotaFor(1); ownedThisGame=[];
     queue=[]; refillQueue();
     running=true;
     updateHUD();
@@ -1023,7 +1024,7 @@ if('serviceWorker' in navigator){
 
   // ───────── 규칙: 같은 행성 → 한 단계 축소, 달끼리 → 소멸 ─────────
   function shrink(b){
-    popped++; until--;
+    popped++; until--; b.vis=false;
     if(popped>record) record=popped;
     if(b.tier===0){
       burst(b);
@@ -1043,7 +1044,9 @@ if('serviceWorker' in navigator){
       sound(660, 0.3, 'sine', 0.18); JPI.vibrate([30,60,30]);
       flashLevel=1;
       gain(3); flyersThisLevel=0; daily('level', level);
-      levelNews=levelHazards(); if(levelNews.length) flashLevel=1.5;
+      levelNews=levelHazards();
+      const vt=maybeVisitor(); if(vt!==null) levelNews.unshift(['VISITORS: 2 '+PLANETS[vt].name.toUpperCase()+'S — BONK THEM!', '#ffd98a']);
+      if(levelNews.length) flashLevel=1.5;
       saveProgress();
       discoverAvailable();
     }
@@ -1078,7 +1081,6 @@ if('serviceWorker' in navigator){
 
   // 게임 오버: 이번 점수와 세계 순위만 크게. 지난 기록(TOP 5)은 RANKING → MY BEST에서 봄
   function endGame(){
-    addTotal();
     running=false;
     daily('game', 1); daily('score', popped);
     PBSpace.save(); PBDaily.save();
@@ -1148,11 +1150,20 @@ if('serviceWorker' in navigator){
           const popD=minD*POP_RANGE;
 
           // 같은 행성: 충분한 속도로 부딪힐 때만 축소 (가만히 붙어있으면 안 됨 — 원조 방식)
+          if(dist<popD && a.tier===c.tier && a.vis && c.vis && Math.hypot(a.vx-c.vx,a.vy-c.vy)>=0.35){
+            // 손님 짝: 무거워서 세게 못 부딪히니 살짝 닿아도 됨. 둘 다 MY SPACE로 날아감
+            const cx=(a.x+c.x)/2, cy=(a.y+c.y)/2;
+            sparks(cx, cy, '#ffd98a', 30, 3); sparks(cx, cy, PLANETS[a.tier].color, 20, 2.4);
+            popped+=5+a.tier; if(popped>record) record=popped; gain(10+a.tier*3);
+            a.dead=c.dead=true; ownPlanet(a.tier); levelCheck();
+            continue;
+          }
           if(dist<popD && a.tier===c.tier){
             const rvx=a.vx-c.vx, rvy=a.vy-c.vy;
             const relSpeed=Math.hypot(rvx,rvy);
             const key=a.id+'-'+c.id;
             if(relSpeed>=POP_MIN_SPEED && !pairCooldown.has(key)){
+              ownPlanet(a.tier);
               const col=PLANETS[a.tier].color;
               sparks((a.x+c.x)/2, (a.y+c.y)/2, col, 16, 2.6);
               sparks((a.x+c.x)/2, (a.y+c.y)/2, '#ffffff', 6, 1.8);
@@ -1683,6 +1694,13 @@ if('serviceWorker' in navigator){
     }
     ctx.restore();
   }
+  function drawVisitors(){
+    if(!balls.some(b=>b.vis)) return;
+    const a=0.55+0.35*Math.sin(animT*4);
+    ctx.save(); ctx.strokeStyle='rgba(255,217,138,'+a.toFixed(2)+')'; ctx.lineWidth=2.5; ctx.setLineDash([10,7]); ctx.lineDashOffset=-animT*20;
+    for(const b of balls) if(b.vis){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r+5,0,Math.PI*2); ctx.stroke(); }
+    ctx.restore();
+  }
   function drawFlyer(){
     if(!flyer) return;
     ctx.save(); ctx.translate(flyer.x, flyer.y); if(flyer.dir<0) ctx.scale(-1,1);
@@ -1784,6 +1802,7 @@ if('serviceWorker' in navigator){
         drawAim();
         for(const b of balls) drawBall(b);
         drawDanger();
+        drawVisitors();
         drawFlyer();
         drawParticles();
         drawLevelFlash();
@@ -1859,7 +1878,8 @@ if('serviceWorker' in navigator){
     'Finish the DAILY goals for extra Stardust.',
     'Upgrade your ship in MY SPACE: it changes shape, scores more and gains powers. Send it on trips for Stardust.',
     'Hit a spacecraft flying by for extra points and Stardust.',
-    'Watch out: space junk from LEVEL 3, flying asteroids from LEVEL 5, black holes from LEVEL 7 and solar flares from LEVEL 9. They arrive when a new LEVEL starts, and there are more of them every level.'
+    'Watch out: space junk from LEVEL 3, flying asteroids from LEVEL 5, black holes from LEVEL 7 and solar flares from LEVEL 9. They arrive when a new LEVEL starts, and there are more of them every level.',
+    'Bonk two of a planet to bring it to MY SPACE. Sometimes two big planets visit early (gold ring): touch them together to keep them.'
   ];
   function onSettingChange(key, val){
     if(key==='music' && bgm.isOn()!==val) bgm.toggle();
@@ -1958,33 +1978,48 @@ if('serviceWorker' in navigator){
     const g=loadGuide();
     if(!g.includes(t)){ g.push(t); try{ localStorage.setItem(GUIDE_KEY, JSON.stringify(g)); }catch(e){} }
   }
-  // MY SPACE 행성: 모든 판의 점수를 모은 합계가 기준에 닿으면 하나씩 생김 (게임에서 처음 만나는 것과는 따로)
-  // 달과 지구(MY PLANET)는 처음부터 있음
-  const OWN_KEY='pb-own', TOTAL_KEY='pb-total';
-  const OWN_AT=[0,150,400,800,0,1500,2600,4200,6500,10000];
+  // MY SPACE 행성: 게임에서 그 행성끼리 실제로 박치기하면 MY SPACE에 생김
+  // 큰 행성은 높은 레벨에서만 나오므로, 레벨이 오를 때 아직 없는 큰 행성이 가끔 "손님 짝"으로 찾아옴 (클수록 더 드물게)
+  // 지구(MY PLANET)는 처음부터 있음
+  const OWN_KEY='pb-own';
   function loadOwn(){
     try{ const g=JSON.parse(localStorage.getItem(OWN_KEY)); if(Array.isArray(g)) return g.filter(t=>Number.isInteger(t) && t>=0 && t<PLANETS.length); }catch(e){}
-    // 처음 한 번: 이미 MY SPACE에 있던 행성은 그대로 두고, 합계는 그 행성들의 기준부터 시작
-    const g=[...new Set([0,4,...loadGuide().filter(t=>Number.isInteger(t) && t>=0 && t<PLANETS.length)])];
-    try{ localStorage.setItem(OWN_KEY, JSON.stringify(g)); if(localStorage.getItem(TOTAL_KEY)===null) localStorage.setItem(TOTAL_KEY, String(Math.max(0,...g.map(t=>OWN_AT[t])))); }catch(e){}
+    // 처음 한 번: 이미 MY SPACE에 있던 행성(옛 기록)은 그대로
+    const g=[...new Set([4,...loadGuide().filter(t=>Number.isInteger(t) && t>=0 && t<PLANETS.length)])];
+    try{ localStorage.setItem(OWN_KEY, JSON.stringify(g)); }catch(e){}
     return g;
   }
-  function isOwned(t){ return loadOwn().includes(t); }
-  function totalScore(){ try{ const n=parseInt(localStorage.getItem(TOTAL_KEY)); return n>0 ? n : 0; }catch(e){ return 0; } }
-  function nextOwn(){ const own=loadOwn(); let best=null; for(let t=0;t<PLANETS.length;t++) if(!own.includes(t) && (best===null || OWN_AT[t]<OWN_AT[best])) best=t; return best===null ? null : { t:best, name:PLANETS[best].name, at:OWN_AT[best], total:totalScore() }; }
-  let counted=0, ownedThisGame=[];
-  // 이번 판 점수 중 아직 합계에 안 더한 만큼 더하고, 기준을 넘은 행성을 MY SPACE에 보냄
-  function addTotal(){
-    const d=popped-counted; if(d<=0) return; counted=popped;
-    const tot=totalScore()+d, own=loadOwn(), got=[];
-    for(let t=0;t<PLANETS.length;t++) if(!own.includes(t) && tot>=OWN_AT[t]){ own.push(t); got.push(t); }
-    try{ localStorage.setItem(TOTAL_KEY, String(tot)); if(got.length) localStorage.setItem(OWN_KEY, JSON.stringify(own)); }catch(e){}
-    if(got.length){
-      ownedThisGame.push(...got);
-      if(running){ toast={ text:'NEW IN MY SPACE: '+PLANETS[got[got.length-1]].name.toUpperCase(), color:'#ffd98a', life:1.8 }; sound(880,0.35,'sine',0.16); JPI.vibrate([20,40,20]); }
-    }
-  }
   loadOwn();
+  function isOwned(t){ return loadOwn().includes(t); }
+  function ownedCount(){ return loadOwn().length; }
+  let ownedThisGame=[];
+  function ownPlanet(t){
+    const own=loadOwn(); if(own.includes(t)) return false;
+    own.push(t); try{ localStorage.setItem(OWN_KEY, JSON.stringify(own)); }catch(e){}
+    markFound(t); ownedThisGame.push(t);
+    toast={ text:'NEW IN MY SPACE: '+PLANETS[t].name.toUpperCase(), color:'#ffd98a', life:1.8 };
+    sound(880,0.35,'sine',0.16); JPI.vibrate([20,40,20]);
+    return true;
+  }
+  // 손님 짝: 레벨이 오를 때, 지금 레벨엔 아직 안 나오는 큰 행성 중 가장 작은 미보유 행성이 가끔 둘이 함께 찾아옴
+  // 확률: 20% × (지금 나오는 행성보다 한 단계 클 때마다 절반) × (태양은 또 절반)
+  function visitorChance(t){ const gap=t-maxTier()-1; return 0.2*Math.pow(0.5,gap)*(t===PLANETS.length-1 ? 0.5 : 1); }
+  function maybeVisitor(){
+    if(level<3 || balls.some(b=>b.vis)) return null;
+    const own=loadOwn(); let t=-1;
+    for(let k=maxTier()+1;k<PLANETS.length;k++) if(!own.includes(k)){ t=k; break; }
+    if(t<0 || rand()>=visitorChance(t)) return null;
+    const r=radiusOf(t);
+    for(let n=0;n<24;n++){
+      const cx=W/2+(rand()-0.5)*Math.max(0, W-4*r-12), y=r+4;
+      const p=[{x:cx-r-3,y},{x:cx+r+3,y}];
+      if(p.some(q=>q.x<r || q.x>W-r || balls.some(b=>Math.hypot(b.x-q.x,b.y-q.y)<b.r+r+2))) continue;
+      for(const q of p) balls.push({ id:ballSeq++, x:q.x, y:q.y, vx:0, vy:0.6, tier:t, r, armed:true, dead:false, vis:true });
+      sparks(cx, y, '#ffd98a', 18, 2); sound(520,0.4,'sine',0.14);
+      return t;
+    }
+    return null;
+  }
   function foundCount(){ return loadGuide().filter(t=>t>=0 && t<PLANETS.length).length; }
   function renderGuideBtn(){
     document.getElementById('guide-btn').textContent=PBShip.ready() ? 'MY SPACE !' : 'MY SPACE';
@@ -2051,9 +2086,9 @@ if('serviceWorker' in navigator){
     function grid(){
       stop(); body.innerHTML='';
       const count=document.createElement('div'); count.className='pb-count';
-      count.textContent=foundCount()+' / '+PLANETS.length+' DISCOVERED';
+      count.textContent=ownedCount()+' / '+PLANETS.length+' IN MY SPACE';
       const note=document.createElement('div'); note.className='pb-note';
-      note.textContent='Smallest to biggest. Bigger planets join at later levels. Not to scale.';
+      note.textContent='Smallest to biggest. Bonk two of a planet in a game to bring it to MY SPACE. Big planets sometimes visit early. Not to scale.';
       const g=document.createElement('div'); g.className='pb-grid';
       body.append(count, note, g);
       for(let t=0;t<PLANETS.length;t++){
@@ -2061,21 +2096,20 @@ if('serviceWorker' in navigator){
         const cv=document.createElement('canvas');
         const label=document.createElement('span');
         cell.append(cv, label); g.appendChild(cell);
-        if(isFound(t)){
-          label.textContent=(t+1)+'. '+PLANETS[t].name;
-          planetPainter(cv, t, 56, true)(0, 0);
-          cell.addEventListener('click', ()=>detail(t));
-        }else{
-          cell.classList.add('locked');
-          label.textContent=(t+1)+'. LEVEL '+UNLOCK[t];
-          lockedIcon(cv, 56);
-        }
+        // 도감에는 전부 보임. 아직 MY SPACE에 없는 행성은 흐리게
+        label.textContent=(t+1)+'. '+PLANETS[t].name+(isOwned(t) ? ' ✓' : '');
+        planetPainter(cv, t, 56, true)(0, 0);
+        if(!isOwned(t)) cell.classList.add('dim');
+        cell.addEventListener('click', ()=>detail(t));
       }
     }
     function detail(t){
       stop(); body.innerHTML='';
       const v=detailView(t, 120);
       const list=document.createElement('div'); list.className='pb-facts';
+      const st=document.createElement('p'); st.style.color=isOwned(t) ? '#9fe0a6' : '#ffd98a';
+      st.textContent=isOwned(t) ? '✓ In MY SPACE' : t<=UNLOCK.length-1 && UNLOCK[t]<=1 ? 'Bonk two in a game to bring it to MY SPACE.' : 'Joins the game at LEVEL '+UNLOCK[t]+'. Bonk two to bring it to MY SPACE. It may also visit earlier.';
+      list.appendChild(st);
       for(const s of v.f.facts){ const p=document.createElement('p'); p.textContent=s; list.appendChild(p); }
       const back=document.createElement('button'); back.className='pb-back'; back.textContent='◀ ALL PLANETS';
       back.addEventListener('click', grid);
@@ -2099,7 +2133,7 @@ if('serviceWorker' in navigator){
   document.getElementById('daily-btn').addEventListener('click', ()=>PBDaily.open());
   PBDaily.init(n=>{ PBSpace.earn(n); PBSpace.save(); });
   PBSpace.init({
-    PLANETS, FACTS, PERIOD, planetPainter, spinner, texture, padOf, rgba, seeded, sound, lockedIcon, isFound, markFound, isOwned, nextOwn, OWN_AT, totalScore, openGuide, loadProgress,
+    PLANETS, FACTS, PERIOD, planetPainter, spinner, texture, padOf, rgba, seeded, sound, lockedIcon, isFound, markFound, isOwned, ownedCount, UNLOCK, openGuide, loadProgress,
     record:()=>record,
     howToFind:t=>t===0 ? 'Play a game to discover this one.' : 'Reach LEVEL '+UNLOCK[t]+' to discover this one.',
     onClose(){ renderGuideBtn(); renderShip(false); }

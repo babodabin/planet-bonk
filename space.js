@@ -357,8 +357,8 @@
     $('sp-name').textContent=WORLDS[page].name;
     $('sp-dust').textContent='✦ '+dust+' STARDUST';
     const st=worldState(page), hint=$('sp-hint'), lock=$('sp-lock');
-    const nx=api.nextOwn();
-    hint.textContent = page===0 ? (nx ? 'Next planet: '+nx.name.toUpperCase()+' at '+nx.at.toLocaleString('en-US')+' total score (now '+nx.total.toLocaleString('en-US')+')' : 'All planets are here. Tap them to grow them.') : WORLDS[page].about;
+    const n=api.ownedCount();
+    hint.textContent = page===0 ? (n<api.PLANETS.length ? 'Bonk planets in the game to bring them here. '+n+' / '+api.PLANETS.length : 'All planets are here. Tap them to grow them.') : WORLDS[page].about;
     lock.style.display = st.open ? 'none' : 'block';
     if(!st.open){
       lock.innerHTML='<b>LOCKED</b><span></span>'+(st.of ? '<div class="sp-bar"><i></i></div><em></em>' : '');
@@ -433,11 +433,9 @@
     const price = planet>=0 ? 0 : FAR.some(f=>f.id===id) ? FIND_FAR : FIND_EXO;
     let close=()=>{};
     if(planet>=0){
-      const at=api.OWN_AT[planet], tot=api.totalScore();
-      wrap.appendChild(el('div','pb-fact', 'Collect '+at.toLocaleString('en-US')+' total score to bring '+api.PLANETS[planet].name+' here. Every game adds its score.'));
-      const box=el('div','sp-grow'), bar=el('div','sp-bar'), fill=document.createElement('i'); fill.style.width=Math.min(100,tot/at*100)+'%'; bar.appendChild(fill);
-      box.append(bar, el('div','sp-have', 'Total score: '+tot.toLocaleString('en-US')+' / '+at.toLocaleString('en-US')));
-      wrap.appendChild(box);
+      const nm=api.PLANETS[planet].name;
+      wrap.appendChild(el('div','pb-fact', 'Bonk two '+nm+(nm.endsWith('s')?'es':'s')+' together in a game to bring '+nm+' here.'));
+      wrap.appendChild(el('div','pb-fact', api.UNLOCK[planet]<=1 ? 'You meet it from the first level.' : 'It joins the game at LEVEL '+api.UNLOCK[planet]+'. Big planets sometimes visit earlier, two at a time.'));
     }
     if(price){
       wrap.appendChild(el('div','pb-fact', planet>=0 ? 'Or search with your telescope.' : 'Something is out there, far away. Search with your telescope?'));
