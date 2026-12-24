@@ -2740,13 +2740,13 @@ if('serviceWorker' in navigator){
     return true;
   }
   // 손님 짝: 레벨이 오를 때, 지금 레벨엔 아직 안 나오는 큰 행성 중 가장 작은 미보유 행성이 가끔 둘이 함께 위에서 찾아옴
-  // 확률: 20% × (지금 나오는 행성보다 한 단계 클 때마다 절반) × (태양은 또 절반). 한 번 오면 그 뒤 3레벨 동안은 안 옴
-  function visitorChance(t){ const gap=t-maxTier()-1; return 0.2*Math.pow(0.5,gap)*(t===PLANETS.length-1 ? 0.5 : 1); }
-  const VISIT_GAP=4;
+  // 확률: 10% × (지금 나오는 행성보다 한 단계 클 때마다 절반) × (태양은 또 절반). 한 번 오면 그 뒤 3레벨 동안은 안 옴
+  function visitorChance(t){ const gap=t-maxTier()-1; return 0.1*Math.pow(0.5,gap)*(t===PLANETS.length-1 ? 0.5 : 1); }
+  const VISIT_GAP=4, VISIT_MIN=7;   // 얻기 어려운 토성·목성·태양만, 아주 가끔 (2026-12-24 형: 가끔 오고 확률이 낮게)
   function maybeVisitor(){
     if(testGame || level<3 || level-visitLv<VISIT_GAP || balls.some(b=>b.vis)) return null;
     const own=loadOwn(); let t=-1;
-    for(let k=maxTier()+1;k<PLANETS.length;k++) if(!own.includes(k)){ t=k; break; }
+    for(let k=Math.max(VISIT_MIN,maxTier()+1);k<PLANETS.length;k++) if(!own.includes(k)){ t=k; break; }
     if(t<0 || rand()>=visitorChance(t)) return null;
     const r=radiusOf(t);
     for(let n=0;n<24;n++){
