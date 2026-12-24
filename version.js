@@ -1,8 +1,9 @@
 // Planet Bonk — 버전은 이 한 줄만 바꾸면 화면 표시 · 오프라인 캐시 이름 · 업데이트 기록이 모두 따라감
-var APP_VERSION = '2.6';
+var APP_VERSION = '3.0';
 
-// 업데이트 기록 (위가 최신): [날짜, 버전, 바뀐 것]
+// 업데이트 기록 (위가 최신): [날짜, 버전, 바뀐 것(영어), 바뀐 것(한국어)]
 var APP_LOG = [
+  ['2026-12-24', '3.0', 'A big update! Stardust sparkles to hit, combos, trophies, a daily space quiz, TODAY’S GAME, HANGAR and longer trips, very rare spacecraft, the Orion Nebula, planet looks, MY SKY backgrounds, eclipses, meteor showers, monthly star signs, power shots, and Korean. Planets still sink from the top, but now only bonks from your own shots shrink them.', '크게 바뀌었어요! 맞혀서 줍는 별가루, 콤보, 트로피, 매일 우주 퀴즈, 오늘의 판, 격납고와 더 먼 탐험, 아주 드문 우주선, 오리온 성운, 행성 모습 모으기, 내 하늘 꾸미기, 일식, 유성우, 달마다 별자리, 센 별 쏘기, 그리고 한국어. 행성은 그대로 천천히 내려오고, 이제 내가 쏜 힘으로 박치기할 때만 작아져요.'],
   ['2026-11-29', '2.6', 'Planets join MY SPACE when you bonk two of them in a game. Big planets sometimes visit early in pairs with a gold ring: touch them together to keep them. The planet guide now shows every planet.'],
   ['2026-11-29', '2.5', 'MY SPACE planets now arrive when your total score (all games added up) reaches each goal. MY SPACE shows the next planet and how close you are.'],
   ['2026-11-29', '2.4.1', 'Updates no longer clear the offline files of other games on the same site (Planet Bonk 2).'],
