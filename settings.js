@@ -5,7 +5,8 @@
   let lastTap={ x:-99, y:-99, t:-1e9 };
   document.addEventListener('click', e=>{
     if(!e.isTrusted) return;
-    const now=performance.now();
+    // 처리한 시각이 아니라 실제로 누른 시각으로 셈: 폰이 버벅여 두 번째 누름이 늦게 처리돼도 연타로 알아봄 (2026-12-25 출시 점검)
+    const now=e.timeStamp || performance.now();
     // 막은 누름도 시간을 다시 잼: 빠르게 계속 누르는 동안은 첫 번만 처리 (3연타에 두 번 사던 것 고침, 2026-12-09 출시 점검)
     if(now-lastTap.t<300 && Math.abs(e.clientX-lastTap.x)<24 && Math.abs(e.clientY-lastTap.y)<24){ lastTap.t=now; e.stopImmediatePropagation(); e.preventDefault(); return; }
     lastTap={ x:e.clientX, y:e.clientY, t:now };
@@ -21,6 +22,8 @@
   // 난이도: 쏠 때마다 중력이 행성을 당기는 정도 (기본 HARD). 예전 설정(normal·slow·off)은 HARD·EASY·EASY로 읽음 (2026-12-25)
   const SINKS=['easy','hard','vhard'], SINK_LABEL={ easy:'EASY', hard:'HARD', vhard:'VERY HARD' }, SINK_OLD={ normal:'hard', slow:'easy', off:'easy' };
   function sinking(){ try{ const v=localStorage.getItem('pb-sink'); return SINKS.includes(v) ? v : SINK_OLD[v]||'hard'; }catch(e){ return 'hard'; } }
+
+  const diffLabel=d=>SINK_LABEL[d]||SINK_LABEL.hard;
 
   const canVibrate = typeof navigator!=='undefined' && typeof navigator.vibrate==='function';
   function vibrate(pattern){
@@ -125,7 +128,7 @@
     });
     vr.append(vn, vb); list.insertBefore(vr, list.children[2]||null);
     const sr=document.createElement('div'); sr.className='jpi-row';
-    const sn=document.createElement('span'); sn.textContent='Difficulty';
+    const sn=document.createElement('span'); sn.textContent='Difficulty (next game)';
     const sb=document.createElement('button'); sb.className='jpi-toggle'; sb.textContent=SINK_LABEL[sinking()];
     sb.addEventListener('click', ()=>{
       const v=SINKS[(SINKS.indexOf(sinking())+1)%SINKS.length];
@@ -183,5 +186,5 @@
     return true;
   }
 
-  window.JPI = { on, set, volume, sinking, vibrate, canVibrate, isOpen, modal, openSettings, openHelp, helpOnce };
+  window.JPI = { on, set, volume, sinking, diffLabel, vibrate, canVibrate, isOpen, modal, openSettings, openHelp, helpOnce };
 })();

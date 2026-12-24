@@ -1,8 +1,9 @@
 // Planet Bonk — 버전은 이 한 줄만 바꾸면 화면 표시 · 오프라인 캐시 이름 · 업데이트 기록이 모두 따라감
-var APP_VERSION = '3.1';
+var APP_VERSION = '3.2';
 
 // 업데이트 기록 (위가 최신): [날짜, 버전, 바뀐 것(영어), 바뀐 것(한국어)]
 var APP_LOG = [
+  ['2026-12-25', '3.2', 'EASY, HARD and VERY HARD now keep separate best records (see RANKING → MY BEST). Records from before are kept under HARD. A new difficulty starts with the next game. The first page no longer jumps when the app opens, and fast taps on a slow phone no longer buy an upgrade twice.', '쉬움, 어려움, 아주 어려움의 최고 기록을 따로 남겨요(순위 → 내 기록). 전에 세운 기록은 어려움에 남아 있어요. 난이도를 바꾸면 다음 판부터 적용돼요. 앱을 켤 때 첫 화면이 살짝 움직이던 것과, 폰이 느릴 때 빠르게 누르면 두 번 사지던 것도 고쳤어요.'],
   ['2026-12-25', '3.1', 'Gravity now really pulls: after each shot planets start slowly, speed up and are pulled harder near the bottom. Choose EASY, HARD or VERY HARD in SETTINGS (OFF is gone).', '이제 중력이 진짜로 당겨요. 쏠 때마다 행성이 천천히 움직이기 시작해 점점 빨라지고, 아래에 있을수록 더 세게 끌려가요. 설정에서 쉬움, 어려움, 아주 어려움을 고를 수 있어요(끄기는 없앴어요).'],
   ['2026-12-24', '3.0.3', 'Visiting planets are much rarer now: only Saturn, Jupiter or the Sun, once in a while.', '손님 행성이 훨씬 드물게 와요. 이제 토성, 목성, 태양만 가끔 찾아와요.'],
   ['2026-12-24', '3.0.2', 'Visiting planets no longer have a gold ring around them.', '손님 행성의 금색 고리를 없앴어요.'],

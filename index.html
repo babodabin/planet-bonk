@@ -173,6 +173,11 @@
   /* 메뉴가 떠 있을 때는 아래 바의 SETTINGS·MENU를 숨김 (메뉴 안의 것과 겹치지 않게) */
   body.ov-open #menu-btn { visibility:hidden; }
   /* 첫 페이지: 게임 화면(테두리·NEXT·RECORD·발사대)을 숨겨 완전히 다른 화면으로 보이게 */
+  /* 켤 때 메뉴가 자리를 잡기 전에 잠깐 보이며 움직이던 것 방지: 준비가 끝나면 boot를 뗌 (2026-12-25 출시 점검) */
+  body.boot #wrap, body.boot #ov-inner { visibility:hidden; }
+  /* 인터넷이 느려 오래 걸릴 때만(0.8초 뒤) 보이는 글자 */
+  body.boot::after { content:'LOADING…'; position:fixed; left:0; right:0; top:46%; z-index:20; text-align:center; color:#9a9f9f; font-size:16px; letter-spacing:0.14em; opacity:0; animation:bootmsg .3s .8s forwards; }
+  @keyframes bootmsg { to { opacity:1; } }
   body.on-menu #bottom-bar, body.on-menu #earth-btn { visibility:hidden; }
   body.on-menu #field-box { border-color:transparent; box-shadow:none; }
   .go-score { font-size:clamp(54px,16vw,76px); line-height:1.05; color:#e8eaea; letter-spacing:0.04em;
@@ -354,7 +359,7 @@
     background:none; border:1px solid #3a3f3f; border-radius:6px; padding:6px 16px; cursor:pointer; align-self:center; }
 </style>
 </head>
-<body>
+<body class="boot">
 <div id="wrap">
   <div id="field-area">
     <div id="field-box">
@@ -614,6 +619,11 @@ if('serviceWorker' in navigator){
   // ───────── 게임 상태 ─────────
   let balls=[], particles=[];
   let level=1, popped=0, until=5, record=0;
+  // 난이도별 최고 기록 (2026-12-25 형): 난이도는 판을 시작할 때 정해져 그 판이 끝날 때까지 그대로. 나누기 전 기록은 HARD 것으로 봄
+  const REC_KEY={ easy:'pb-record-easy', hard:'pb-record', vhard:'pb-record-vhard' };
+  let diff='hard';
+  const nowDiff=()=>JPI.sinking(), diffName=d=>JPI.diffLabel(d);
+  function readRec(d){ try{ return Math.max(0, parseInt(localStorage.getItem(REC_KEY[d]))||0); }catch(e){ return 0; } }
   // 시험 판 ('' | 'low' | 'high'): 판을 시작할 때 정하고 저장에도 남김. 시험 판의 점수·별가루·트로피·목표·모은 것은 진짜 기록에 안 들어감 (형 2026-12-22)
   //  오늘의 판은 시험 모드를 켜도 늘 보통 판
   let testGame='';
@@ -740,8 +750,7 @@ if('serviceWorker' in navigator){
 
   // ── 기록 저장 ──
   function loadRecord(){
-    try{ record = parseInt(localStorage.getItem('pb-record')) || 0; }
-    catch(e){ record = 0; }
+    record=readRec(diff);
   }
   function loadHistory(){
     try{ return JSON.parse(localStorage.getItem('pb-history')) || []; }
@@ -750,12 +759,12 @@ if('serviceWorker' in navigator){
   function saveScore(){
     if(testGame) return;
     try{
-      localStorage.setItem('pb-record', String(record));
+      localStorage.setItem(REC_KEY[diff], String(record));
       localStorage.setItem('pb-last', JSON.stringify({ s: popped, l: level }));
       const h = loadHistory();
-      h.push({ s: popped, l: level, d: new Date().toISOString().slice(0,10) });
+      h.push({ s: popped, l: level, d: new Date().toISOString().slice(0,10), m: diff });
       h.sort((x,y)=>y.s-x.s);
-      localStorage.setItem('pb-history', JSON.stringify(h.slice(0,5)));
+      localStorage.setItem('pb-history', JSON.stringify(Object.keys(REC_KEY).flatMap(d=>h.filter(g=>(g.m||'hard')===d).slice(0,5))));
     }catch(e){}
   }
 
@@ -768,7 +777,7 @@ if('serviceWorker' in navigator){
       // 소수점은 3자리까지만 (저장 크기를 줄여 폰이 더 빨리·자주 디스크에 씀)
       const r3=v=>Math.round(v*1000)/1000;
       const slim=balls.filter(b=>!b.earth).map(b=>({ id:b.id, x:r3(b.x), y:r3(b.y), vx:r3(b.vx), vy:r3(b.vy), tier:b.tier, r:r3(b.r), armed:b.armed, dead:b.dead, sk:r3(b.sk||0), vis:b.vis?1:0 }));
-      const data={ sv:SAVE_VERSION, seed:gameSeed, rs:rngState, balls:slim, level, popped, until, queue, qv:qv.map(v=>v?1:0), ballSeq, record, fw:W, fh:H, gd:gameDust, sh:shields, sg:shipsThisGame, el:earthLeft, sl:spLeft, td:todayMode?1:0, tm:testGame, jk:junk, ev:saveEvents() };
+      const data={ sv:SAVE_VERSION, seed:gameSeed, rs:rngState, balls:slim, level, popped, until, queue, qv:qv.map(v=>v?1:0), ballSeq, record, fw:W, fh:H, gd:gameDust, sh:shields, sg:shipsThisGame, el:earthLeft, sl:spLeft, td:todayMode?1:0, df:diff, tm:testGame, jk:junk, ev:saveEvents() };
       // 바로 앞 저장본을 남겨 둠 (새 저장이 깨지면 그걸로 되찾음)
       // 앞 저장본은 다섯 번에 한 번만 남김 (매번 두 벌씩 쓰면 저장이 느려짐)
       if(++saveCount%5===1){ const old=localStorage.getItem(SAVE_KEY); if(old && validSave(parseSave(old))) localStorage.setItem(SAVE_KEY+'-prev', old); }
@@ -811,7 +820,10 @@ if('serviceWorker' in navigator){
   function restoreGame(d){
     balls=d.balls||[]; particles=d.particles||[];
     level=Number(d.level)||1; popped=Number(d.popped)||0; until=Number(d.until)||quotaFor(level);
-    queue=d.queue; qv=Array.isArray(d.qv) ? queue.map((t,i)=>d.qv[i]===1) : []; ballSeq=Number(d.ballSeq)||0; record=Math.max(record, Number(d.record)||0);
+    queue=d.queue; qv=Array.isArray(d.qv) ? queue.map((t,i)=>d.qv[i]===1) : []; ballSeq=Number(d.ballSeq)||0;
+    // 난이도 표시가 없는 저장(v3.1까지)은 지금 설정을 따름. 그때의 record는 난이도를 안 나눈 것이라 쓰지 않음
+    diff=d.td===1 ? 'hard' : REC_KEY[d.df] ? d.df : nowDiff();
+    record=Math.max(readRec(diff), REC_KEY[d.df] ? Number(d.record)||0 : 0, d.tm ? 0 : popped);
     // 행성 크기 표가 바뀌었을 수 있으니 반지름은 항상 지금 기준으로 다시 맞춤
     for(const b of balls){ b.r = radiusOf(b.tier); b.sk = okNum(b.sk,300) && b.sk>0 ? b.sk : 0; }
     // 필드 크기를 고정하기 전(화면 픽셀 기준)에 저장된 게임은 새 필드 안으로 옮겨 놓음
@@ -848,6 +860,7 @@ if('serviceWorker' in navigator){
     newSeed(); resetEvents(); gameDust=0; dailyWon=0; shipsThisGame=0; shields=PBSpace.shields()+PBShip.extraShields();
     level=1; popped=0; until=quotaFor(1); ownedThisGame=[]; bigText=null; slowMo=0; softSeen.clear();
     todayMode=pendingToday; pendingToday=false;
+    diff=todayMode ? 'hard' : nowDiff(); loadRecord();
     if(shields>0) say({ text:'SHIELD ×'+shields+' READY', sub:'EACH SHIELD SAVES YOU FROM ONE FALLING PLANET', color:'#9fd0ff', life:2.2 });
     cst=!testGame && PBSpace.constToday ? PBSpace.constToday() : null; cstIn=10+Math.floor(rand()*15);
     if(cst) say({ text:cst.name+' STARS ARE OUT!  FIND THE BLUE SPARKLE', color:'#9fc4ff', life:1.8 });
@@ -1140,7 +1153,7 @@ if('serviceWorker' in navigator){
   const PULL_G=0.026, PULL_BRAKE=0.16;   // 끌려가며 빨라지는 정도 · 끝에서 멈추는 정도
   function pullNear(b){ return 0.65+0.7*Math.max(0, Math.min(1, b.y/H)); }   // 위쪽 0.65배 ~ 맨 아래 1.35배
   // SETTINGS에서 고름: EASY 절반 · HARD 그대로(기본) · VERY HARD 1.5배. 오늘의 판은 모두 같은 조건이라 늘 HARD
-  function sinkPerShot(){ const m=todayMode ? 1 : { easy:0.5, hard:1, vhard:1.5 }[JPI.sinking ? JPI.sinking() : 'hard']; return Math.min(20, 4+2*(level-1))*(m||1); }
+  function sinkPerShot(){ const m={ easy:0.5, hard:1, vhard:1.5 }[diff]; return Math.min(20, 4+2*(level-1))*(m||1); }
   const BIG_CRUSH=7;   // 이 크기(토성)부터는 가라앉다 우주 쓰레기에 닿으면 쓰레기를 부숨 (작은 쓰레기에 큰 행성이 걸리지 않게)
   function sinkStep(){
     for(const b of balls){
@@ -1635,7 +1648,7 @@ if('serviceWorker' in navigator){
     daily('game', 1); daily('score', popped);
     PBSpace.save(); PBDaily.save();
     clearProgress();
-    let prevBest=0; try{ prevBest=parseInt(localStorage.getItem('pb-record'))||0; }catch(e){}
+    let prevBest=readRec(diff);
     saveScore();
     overlayTitle.textContent='GAME OVER';
     overlayStats.style.display='block';
@@ -1646,7 +1659,7 @@ if('serviceWorker' in navigator){
       +(todayMode ? '<div class="go-sub" style="color:#9fe0ff">TODAY\'S GAME · BEST TODAY '+todayBest(popped)+'</div>' : '')
       +(lastLoss ? '<div class="go-why">'+PLANETS[lastLoss.b.tier].name.toUpperCase()+' FELL PAST THE BOTTOM<br><span>'+(lastLoss.back ? 'Tip: too hard! Your shot bounced back out. Try a softer one.' : 'Tip: shrink the lowest planets first. Bonks also weaken the pull.')+'</span></div>' : '')
       +(testGame ? '<div class="go-sub" style="color:#ffb45c">TEST GAME · NOT COUNTED</div>' : '')
-      +(!testGame && popped>prevBest && popped>0 ? '<div class="go-best">NEW BEST!</div>' : '<div class="go-sub">BEST '+record+'</div>')
+      +(!testGame && popped>prevBest && popped>0 ? '<div class="go-best">NEW BEST! · '+diffName(diff)+'</div>' : '<div class="go-sub">BEST '+record+' · '+diffName(diff)+'</div>')
       +(ownedThisGame.length ? '<div class="go-sub go-own">NEW IN MY SPACE'+(ownedThisGame.length>1 ? ' ('+ownedThisGame.length+')' : '')+'<br><span>'+ownedThisGame.map(t=>PLANETS[t].name.toUpperCase()).join(', ')+'</span></div>' : '');
     overlayHint.style.display='none';
     startBtn.textContent='RETRY';
@@ -2953,14 +2966,14 @@ if('serviceWorker' in navigator){
   function todayBest(score){ const t=todayInfo(); t.best=Math.max(t.best, score); t.played=true; try{ localStorage.setItem('pb-today', JSON.stringify(t)); }catch(e){} return t.best; }
   // 트로피가 보는 상태: 최고 점수 · 최고 레벨 · 우주선 · MY SPACE 행성 · 우주선 LV
   PBTrophy.init(()=>Object.assign({
-    best:Math.max(record, testGame ? 0 : popped||0),
+    best:Math.max(record, ...Object.keys(REC_KEY).map(readRec), testGame ? 0 : popped||0),
     bestLevel:Math.max(running && !testGame ? level : 0, ...loadHistory().map(h=>+h.l||0)),
     shipLv:PBShip.level(), owned:ownedCount()
   }, PBSpace.stats()));
   document.getElementById('trophy-btn').addEventListener('click', ()=>{ PBTrophy.open(); renderGuideBtn(); });
   PBSpace.init({
     PLANETS, FACTS, PERIOD, planetPainter, spinner, texture, padOf, rgba, seeded, sound, lockedIcon, isFound, markFound, isOwned, ownedCount, UNLOCK, openGuide, loadProgress,
-    record:()=>record,
+    record:()=>{ const d=nowDiff(); return (d===diff ? Math.max(record, readRec(d)) : readRec(d))+' · '+diffName(d); },   // 지금 고른 난이도의 최고 기록
     howToFind:t=>t===0 ? 'Play a game to discover this one.' : 'Reach LEVEL '+UNLOCK[t]+' to discover this one.',
     onClose(){ renderGuideBtn(); renderShip(false); spriteCache.clear(); bgCache=null; idleDrawn=false; if(queue.length) renderQueue(); warmLooks(); }
   });
@@ -3029,7 +3042,10 @@ if('serviceWorker' in navigator){
     const you=document.createElement('div'); you.className='rk-you';
     const list=document.createElement('div'); list.className='rk-list';
     const me=document.createElement('div'); me.className='rk-me';
-    body.append(tabs, note, you, list, me);
+    // MY BEST는 난이도마다 따로 (2026-12-25)
+    let mineD=nowDiff(); const dtabs=document.createElement('div'); dtabs.className='rk-tabs';
+    const dBtns=Object.keys(REC_KEY).map(d=>{ const b=document.createElement('button'); b.textContent=diffName(d); b.addEventListener('click', ()=>{ mineD=d; load(); }); dtabs.appendChild(b); return [d,b]; });
+    body.append(tabs, dtabs, note, you, list, me);
     tWeek.addEventListener('click', ()=>{ which='week'; load(); });
     tAll.addEventListener('click', ()=>{ which='all'; load(); });
     tMine.addEventListener('click', ()=>{ which='mine'; load(); });
@@ -3038,7 +3054,8 @@ if('serviceWorker' in navigator){
       note.textContent='Your top 5 games on this device.';
       you.style.display='none';
       list.innerHTML='';
-      const h=loadHistory();
+      for(const [d,b] of dBtns) b.classList.toggle('on', d===mineD);
+      const h=loadHistory().filter(g=>(g.m||'hard')===mineD);
       if(!h.length){ list.innerHTML='<div class="rk-msg">No games yet. Press START to play!</div>'; return; }
       h.forEach((g,i)=>{
         const row=rankRow(i+1, { name:'LEVEL '+g.l+'  ·  '+g.d, score:g.s }, false);
@@ -3070,7 +3087,7 @@ if('serviceWorker' in navigator){
       tWeek.classList.toggle('on', which==='week');
       tAll.classList.toggle('on', which==='all');
       tMine.classList.toggle('on', which==='mine');
-      me.style.display = online ? '' : 'none';
+      me.style.display = online ? '' : 'none'; dtabs.style.display = which==='mine' ? '' : 'none';
       if(which==='mine'){ seq++; showMine(); return; }
       if(!online){
         note.textContent=''; you.style.display='none';
@@ -3184,7 +3201,7 @@ if('serviceWorker' in navigator){
     JPI.modal("WHAT'S NEW", box);
   }
   // 시작 시: 저장본 있으면 '이어하기' 메뉴 표시
-  showMenu();
+  showMenu(); fitOverlay(); document.body.classList.remove('boot');
 })();
 </script>
 </body>

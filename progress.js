@@ -212,10 +212,10 @@
   const tiers=v=>Array.isArray(v) && v.length<=10 && v.every(t=>isInt(t,9));
   const coord=v=>typeof v==='number' && Number.isFinite(v) && Math.abs(v)<10000;
   const CHECK={
-    'pb-record':v=>isInt(v,1e6), 'pb-dust':v=>isInt(v,1e7), 'pb-guide':tiers, 'pb-seen':tiers, 'pb-own':tiers, 'pb-total':v=>isInt(v,1e9),
+    'pb-record':v=>isInt(v,1e6), 'pb-record-easy':v=>isInt(v,1e6), 'pb-record-vhard':v=>isInt(v,1e6), 'pb-dust':v=>isInt(v,1e7), 'pb-guide':tiers, 'pb-seen':tiers, 'pb-own':tiers, 'pb-total':v=>isInt(v,1e9),
     'pb-lv':v=>map(v,x=>isInt(x,10)), 'pb-skin':v=>map(v,x=>isInt(x,20)), 'pb-looks':v=>map(v,x=>isInt(x,1023)), 'pb-ships':v=>map(v,x=>isInt(x,1e6)),
     'pb-last':v=>v && isInt(v.s,1e6) && isInt(v.l,1000),
-    'pb-history':v=>Array.isArray(v) && v.length<=5 && v.every(g=>g && isInt(g.s,1e6) && isInt(g.l,1000) && /^\d{4}-\d\d-\d\d$/.test(g.d)),
+    'pb-history':v=>Array.isArray(v) && v.length<=15 && v.every(g=>g && isInt(g.s,1e6) && isInt(g.l,1000) && (g.m===undefined || /^(easy|hard|vhard)$/.test(g.m)) && /^\d{4}-\d\d-\d\d$/.test(g.d)),
     'pb-ship':v=>PBShip.valid(v),
     'pb-trophy':v=>v && typeof v==='object' && map(v.n, x=>isInt(x,1e7)) && Array.isArray(v.done) && v.done.length<=50 && v.done.every(x=>typeof x==='string' && x.length<12),
     'pb-sky':v=>v && typeof v==='object' && isInt(v.lv,10) && isInt(v.bg,10) && Array.isArray(v.deco) && v.deco.length<=10 && v.deco.every(x=>typeof x==='string' && x.length<10),
@@ -267,7 +267,7 @@
   }
   function summary(o){
     const lv=o['pb-lv']||{}, grown=Object.values(lv).reduce((a,b)=>a+Math.max(0,b-1),0);
-    return 'Best '+(o['pb-record']||0)+' · ✦ '+(o['pb-dust']||0)+' · '+(o['pb-guide']||[]).length+' / 10 planets · '+grown+' grown levels';
+    return 'Best '+Math.max(o['pb-record']||0, o['pb-record-easy']||0, o['pb-record-vhard']||0)+' · ✦ '+(o['pb-dust']||0)+' · '+(o['pb-guide']||[]).length+' / 10 planets · '+grown+' grown levels';
   }
   async function copy(area){
     try{ await navigator.clipboard.writeText(area.value); return true; }catch(e){}
