@@ -2414,13 +2414,6 @@ if('serviceWorker' in navigator){
     ctx.restore();
     pops=pops.filter(p=>p.life>0);
   }
-  function drawVisitors(){
-    if(!balls.some(b=>b.vis)) return;
-    const a=0.55+0.35*Math.sin(animT*4);
-    ctx.save(); ctx.strokeStyle='rgba(255,217,138,'+a.toFixed(2)+')'; ctx.lineWidth=2.5; ctx.setLineDash([10,7]); ctx.lineDashOffset=-animT*20;
-    for(const b of balls) if(b.vis){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r+5,0,Math.PI*2); ctx.stroke(); }
-    ctx.restore();
-  }
   function drawFlyer(){
     if(!flyer) return;
     ctx.save(); ctx.translate(flyer.x, flyer.y);
@@ -2538,7 +2531,6 @@ if('serviceWorker' in navigator){
         drawDusts();
         for(const b of balls) drawBall(b);
         drawDanger();
-        drawVisitors();
         drawFlyer();
         drawDemo();
         drawGhosts();
@@ -2613,7 +2605,7 @@ if('serviceWorker' in navigator){
     'Size order: Moon < Mercury < Mars < Venus < Earth < Neptune < Uranus < Saturn < Jupiter < Sun.',
     'Game over if a planet falls all the way past the bottom. A red ring means danger. Blue dots at the bottom left are shields: each one saves you once.',
     'Every shrink counts down to the next LEVEL. Bigger planets join at later levels. New planets also drop in from the top.',
-    'Bonk two of a planet to bring it to MY SPACE. Sometimes two big planets visit early (gold ring): push them together to keep them.',
+    'Bonk two of a planet to bring it to MY SPACE. Sometimes two big planets visit early, side by side: push them together to keep them.',
     'Every bonk holds back the next sink a little.',
     'Hit Stardust sparkles and passing spacecraft to collect them. Spend Stardust in MY SPACE.',
     'Later levels bring drifting space junk (break it with hard hits), asteroids, black holes (hit the middle 3 times) and solar flares.',

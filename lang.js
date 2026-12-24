@@ -51,7 +51,7 @@
     'Game over if a planet falls all the way past the bottom. A red ring means danger. Blue dots at the bottom left are shields: each one saves you once.':'행성이 맨 아래로 완전히 빠지면 게임이 끝나요. 빨간 고리는 위험 표시예요. 왼쪽 아래 파란 점은 방어막이에요: 하나가 한 번씩 막아 줘요.',
     'Every shrink counts down to the next LEVEL. Bigger planets join at later levels. New planets also drop in from the top.':'행성을 작게 만들 때마다 다음 레벨이 가까워져요. 레벨이 오를수록 큰 행성이 나와요. 위에서 새 행성도 떨어져요.',
     'Every bonk holds back the next sink a little.':'박치기할 때마다 다음번에 조금 덜 내려와요.',
-    'Bonk two of a planet to bring it to MY SPACE. Sometimes two big planets visit early (gold ring): push them together to keep them.':'같은 행성 두 개를 박치기하면 그 행성이 내 우주로 와요. 가끔 큰 행성 둘이 일찍 찾아와요(금색 고리): 서로 부딪히게 밀면 내 것이 돼요.',
+    'Bonk two of a planet to bring it to MY SPACE. Sometimes two big planets visit early, side by side: push them together to keep them.':'같은 행성 두 개를 박치기하면 그 행성이 내 우주로 와요. 가끔 큰 행성 둘이 나란히 일찍 찾아와요: 서로 부딪히게 밀면 내 것이 돼요.',
     'TAP TO SKIP':'눌러서 건너뛰기', 'NOW YOU TRY!':'이제 해 보세요!', 'More tips: SETTINGS → HOW TO PLAY':'더 알아보기: 설정 → 게임 방법',
 
     // 게임 방법
