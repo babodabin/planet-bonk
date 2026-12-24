@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Planet Bonk</title>
+<title>Planet Bonk Fall</title>
 <meta name="description" content="Bonk matching planets together to shrink them, and bonk two Moons to make them vanish. A space physics game.">
 <link rel="manifest" href="manifest.json">
-<meta name="apple-mobile-web-app-title" content="Planet Bonk">
+<meta name="apple-mobile-web-app-title" content="Planet Bonk Fall">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -384,7 +384,7 @@
 </div>
 
 <div id="overlay"><div id="ov-inner">
-  <h1>PLANET BONK</h1>
+  <h1>PLANET BONK<span class="t-sub">FALL</span></h1>
   <div class="stats" id="overlay-stats" style="display:none"></div>
   <div class="hint" id="overlay-hint" style="display:none"></div>
   <div id="rank-line" style="display:none"></div>
@@ -2563,7 +2563,8 @@ if('serviceWorker' in navigator){
   function showMenu(){
     running=false; demo=null;
     document.getElementById('space-now').style.display='none';
-    overlayTitle.textContent='PLANET BONK';
+    // 게임 이름 (2026-12-24 형): 2편 = Planet Bonk Fall (천천히 내려오는 게임). 1편은 Planet Bonk Gravity
+    overlayTitle.innerHTML='PLANET BONK<span class="t-sub">FALL</span>';
     overlayStats.style.display='none';
     overlayHint.style.display='none';
     rankLine.style.display='none';
