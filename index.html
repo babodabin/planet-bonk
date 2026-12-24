@@ -173,7 +173,7 @@
   /* 메뉴가 떠 있을 때는 아래 바의 SETTINGS·MENU를 숨김 (메뉴 안의 것과 겹치지 않게) */
   body.ov-open #menu-btn { visibility:hidden; }
   /* 첫 페이지: 게임 화면(테두리·NEXT·RECORD·발사대)을 숨겨 완전히 다른 화면으로 보이게 */
-  body.on-menu #bottom-bar { visibility:hidden; }
+  body.on-menu #bottom-bar, body.on-menu #earth-btn { visibility:hidden; }
   body.on-menu #field-box { border-color:transparent; box-shadow:none; }
   .go-score { font-size:clamp(54px,16vw,76px); line-height:1.05; color:#e8eaea; letter-spacing:0.04em;
     text-shadow:0 0 16px rgba(255,255,255,0.35); }
@@ -1132,18 +1132,22 @@ if('serviceWorker' in navigator){
 
   // ───────── 지나가는 우주선 · 후반 방해 요소 ─────────
   let dropIn=3;                   // 몇 번 더 쏘면 위에서 행성이 하나 떨어지는지
-  // 쏠 때마다 먼저 있던 행성들이 조금씩 가라앉음 (행성마다 b.sk에 남은 거리). 가벼운 달은 빨리, 무거운 태양은 느릿느릿
+  // 쏠 때마다 아래쪽 중력이 먼저 있던 행성들을 당김 (행성마다 b.sk에 남은 거리, b.sv에 지금 빠르기).
+  // 스르륵 내려오지 않고, 멈춘 데서 점점 빨라지며 끌려가다 툭 멈춤. 아래에 있을수록 더 많이 당겨짐. 가벼운 달은 빨리, 무거운 태양은 느릿느릿 (2026-12-25 형)
   // sinkCredit: 박치기할 때마다 모이고, 다음 가라앉기를 그만큼 덜어 줌 (행성을 위로 띄우지는 않음 — 둥둥 뜨면 무게감이 사라짐)
   let sinkCredit=0, levelNews=[];
   const SINK_SAVE=7.5;
-  function sinkSpeed(tier){ return 0.75/Math.sqrt(PLANETS[tier].size); }
-  // SETTINGS에서 고름: NORMAL 그대로 · SLOW 절반 · OFF 안 내려옴. 오늘의 판은 모두 같은 조건이라 늘 NORMAL
-  function sinkPerShot(){ const m=todayMode ? 1 : { normal:1, slow:0.5, off:0 }[JPI.sinking ? JPI.sinking() : 'normal']; return Math.min(20, 4+2*(level-1))*(m===undefined ? 1 : m); }
+  const PULL_G=0.026, PULL_BRAKE=0.16;   // 끌려가며 빨라지는 정도 · 끝에서 멈추는 정도
+  function pullNear(b){ return 0.65+0.7*Math.max(0, Math.min(1, b.y/H)); }   // 위쪽 0.65배 ~ 맨 아래 1.35배
+  // SETTINGS에서 고름: EASY 절반 · HARD 그대로(기본) · VERY HARD 1.5배. 오늘의 판은 모두 같은 조건이라 늘 HARD
+  function sinkPerShot(){ const m=todayMode ? 1 : { easy:0.5, hard:1, vhard:1.5 }[JPI.sinking ? JPI.sinking() : 'hard']; return Math.min(20, 4+2*(level-1))*(m||1); }
   const BIG_CRUSH=7;   // 이 크기(토성)부터는 가라앉다 우주 쓰레기에 닿으면 쓰레기를 부숨 (작은 쓰레기에 큰 행성이 걸리지 않게)
   function sinkStep(){
     for(const b of balls){
       if(!(b.sk>0) || b.earth) continue;
-      const d=Math.min(sinkSpeed(b.tier), b.sk); b.sk-=d;
+      const g=PULL_G/Math.sqrt(PLANETS[b.tier].size);
+      b.sv=Math.min((b.sv||0)+g, Math.sqrt(2*PULL_BRAKE*b.sk)+g);
+      const d=Math.min(b.sv, b.sk); b.sk-=d; if(b.sk<0.02){ b.sk=0; b.sv=0; }
       if(!b.armed) continue;
       b.y+=d;
       if(b.tier>=BIG_CRUSH && b.tier!==SUN) for(const k of junk) if(k.hp>0 && Math.hypot(k.x-b.x,k.y-b.y)<b.r+k.r){ k.hp=0; sparks(k.x, k.y, '#9aa3aa', 10, 1.8); sound(150,0.12,'square',0.08); }
@@ -1284,7 +1288,7 @@ if('serviceWorker' in navigator){
     if(--dustIn<=0){ spawnDust(shower ? 4 : 3); dustIn=shower ? 2+Math.floor(rand()*2) : 5+Math.floor(rand()*3); }
     if(--dropIn<=0){ dropOne(); dropIn=Math.max(2, 4-Math.floor((level-1)/3)); }
     let per=sinkPerShot(); const use=Math.min(sinkCredit, per); sinkCredit-=use; per-=use;
-    if(per>0) for(const b of balls) if(b.armed && !b.earth && b.id<firedId) b.sk=(b.sk||0)+per;
+    if(per>0) for(const b of balls) if(b.armed && !b.earth && b.id<firedId) b.sk=(b.sk||0)+per*pullNear(b);
     if(!flyer && flyersThisLevel<3 && --flyerIn<=0){ spawnFlyer(); flyerIn=6+Math.floor(rand()*5); }
     if(level>=5 && --roidIn<=0){ for(let i=roids.length;i<roidMax();i++) spawnRoid(); roidIn=Math.max(2, 5-Math.floor((level-5)/3)); }
     if(level>=9 && !flare && --flareIn<=0){ flare={ t:0 }; flareIn=Math.max(4, 8-Math.floor((level-9)/2)); warn('flare','SOLAR FLARE!','#ffb45c'); sound(200,0.6,'sawtooth',0.1); }
@@ -1640,7 +1644,7 @@ if('serviceWorker' in navigator){
       +(gameDust>0 ? '<div class="go-sub" style="color:#ffd98a">✦ '+gameDust+' STARDUST</div>' : '')
       +(dailyWon>0 ? '<div class="go-sub" style="color:#9fe0a6">DAILY GOAL ✦ '+dailyWon+'</div>' : '')
       +(todayMode ? '<div class="go-sub" style="color:#9fe0ff">TODAY\'S GAME · BEST TODAY '+todayBest(popped)+'</div>' : '')
-      +(lastLoss ? '<div class="go-why">'+PLANETS[lastLoss.b.tier].name.toUpperCase()+' FELL PAST THE BOTTOM<br><span>'+(lastLoss.back ? 'Tip: too hard! Your shot bounced back out. Try a softer one.' : 'Tip: shrink the lowest planets first. Bonks also slow the sinking.')+'</span></div>' : '')
+      +(lastLoss ? '<div class="go-why">'+PLANETS[lastLoss.b.tier].name.toUpperCase()+' FELL PAST THE BOTTOM<br><span>'+(lastLoss.back ? 'Tip: too hard! Your shot bounced back out. Try a softer one.' : 'Tip: shrink the lowest planets first. Bonks also weaken the pull.')+'</span></div>' : '')
       +(testGame ? '<div class="go-sub" style="color:#ffb45c">TEST GAME · NOT COUNTED</div>' : '')
       +(!testGame && popped>prevBest && popped>0 ? '<div class="go-best">NEW BEST!</div>' : '<div class="go-sub">BEST '+record+'</div>')
       +(ownedThisGame.length ? '<div class="go-sub go-own">NEW IN MY SPACE'+(ownedThisGame.length>1 ? ' ('+ownedThisGame.length+')' : '')+'<br><span>'+ownedThisGame.map(t=>PLANETS[t].name.toUpperCase()).join(', ')+'</span></div>' : '');
@@ -2319,6 +2323,15 @@ if('serviceWorker' in navigator){
     if(sub){ ctx.font=fs; ctx.fillText(sub, W/2, 64); }
     ctx.restore();
   }
+  // 중력: 행성들을 당기는 동안 맨 아래가 은은하게 밝아짐 (어디서 당기는지 보이게)
+  let pullGlow=0;
+  function drawPull(){
+    const on=running && balls.some(b=>b.sk>0 && b.armed);
+    pullGlow+=((on ? 1 : 0)-pullGlow)*(on ? 0.12 : 0.06); if(pullGlow<0.02){ pullGlow=0; return; }
+    const g=ctx.createLinearGradient(0,H,0,H-120);
+    g.addColorStop(0,'rgba(122,160,255,'+(0.3*pullGlow).toFixed(3)+')'); g.addColorStop(1,'rgba(122,160,255,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,H-120,W,120);
+  }
   function drawShield(){
     if(shields<=0) return;
     ctx.save();
@@ -2488,7 +2501,7 @@ if('serviceWorker' in navigator){
   // 쉬기: 첫 페이지는 바뀔 게 없어서 한 번만 그림, MY SPACE가 덮고 있으면 안 그림, 카드 등으로 멈췄을 땐 1초에 10번만
   let pauseTick=0, slowT=0, slowN=0, lastT=0;
   function calm(){
-    if(flyer || roids.length || flare || particles.length || toast || flashLevel>0 || bigText || slowMo>0 || pops.length || dusts.length) return false;   // 반짝이는 제 시간에 사라지도록 쉬지 않음
+    if(flyer || roids.length || flare || particles.length || toast || flashLevel>0 || pullGlow>0 || bigText || slowMo>0 || pops.length || dusts.length) return false;   // 반짝이는 제 시간에 사라지도록 쉬지 않음
     for(const b of balls) if(b.sk>0 || b.hop) return false;
     for(const k of junk) if(k.g<1 || k.vx) return false;
     for(const b of balls) if(b.vx!==0 || b.vy!==0) return false;
@@ -2525,6 +2538,7 @@ if('serviceWorker' in navigator){
       animatePlanets(t === undefined ? performance.now() : t);
       // 첫 페이지에서는 하던 게임의 행성을 그리지 않음
       if(!document.body.classList.contains('on-menu')){
+        drawPull();
         drawHazard();
         drawShield();
         drawAim();
@@ -2599,14 +2613,14 @@ if('serviceWorker' in navigator){
   window.addEventListener('beforeunload', saveProgress);
 
   const HELP = [
-    'Drag to aim, then let go. After every shot the planets sink a little (light ones faster), more at higher levels. SETTINGS can make it SLOW or OFF.',
+    'Drag to aim, then let go. After every shot, gravity pulls the planets down (light ones faster), more at higher levels. Choose EASY, HARD or VERY HARD in SETTINGS.',
     'Bonk two of the same planet HARD and both shrink one size. Two Moons vanish.',
     'One shot that leads to two or more bonks is a COMBO: extra points and Stardust.',
     'Size order: Moon < Mercury < Mars < Venus < Earth < Neptune < Uranus < Saturn < Jupiter < Sun.',
     'Game over if a planet falls all the way past the bottom. A red ring means danger. Blue dots at the bottom left are shields: each one saves you once.',
     'Every shrink counts down to the next LEVEL. Bigger planets join at later levels. New planets also drop in from the top.',
     'Bonk two of a planet to bring it to MY SPACE. Sometimes two big planets visit early, side by side: push them together to keep them.',
-    'Every bonk holds back the next sink a little.',
+    'Every bonk weakens the next pull a little.',
     'Hit Stardust sparkles and passing spacecraft to collect them. Spend Stardust in MY SPACE.',
     'Later levels bring drifting space junk (break it with hard hits), asteroids, black holes (hit the middle 3 times) and solar flares.',
     'The Sun burns up junk and asteroids, and beats a black hole in one go.',

@@ -146,7 +146,7 @@
   const TROPHIES=[
     { id:'lv5',  text:'Reach LEVEL 5',  get:x=>x.bestLevel, n:5,  r:20 },
     { id:'lv9',  text:'Reach LEVEL 9',  get:x=>x.bestLevel, n:9,  r:40 },
-    { id:'lv13', text:'Reach LEVEL 15, where the Sun joins', get:x=>x.bestLevel, n:15, r:100 },   // (2026-12-10) 태양 레벨 15로
+    { id:'lv13', text:'Reach LEVEL 13, where the Sun joins', get:x=>x.bestLevel, n:13, r:100 },   // 이 게임은 태양이 레벨 13부터
     { id:'sc100', text:'Score 100 in one game', get:x=>x.best, n:100, r:30 },
     { id:'sc250', text:'Score 250 in one game', get:x=>x.best, n:250, r:80 },
     { id:'b100', text:'Bonk 100 planets', get:x=>x.n.bonk, n:100, r:30 },
@@ -229,7 +229,7 @@
       && coord(v.until) && isInt(v.record,1e6) && isInt(v.ballSeq,1e9) && (v.gd===undefined || isInt(v.gd,1e6)) && (v.sh===undefined || isInt(v.sh,9)) && (v.seed===undefined || isInt(v.seed,1e9)) && (v.rs===undefined || (Number.isInteger(v.rs) && Math.abs(v.rs)<2**32))
   };
   // 글자 그대로 저장하는 설정 · 첫 판 안내 표시도 같이 지킴 (되살린 뒤 소리 설정이 바뀌거나 시범이 다시 나오던 것, 2026-12-09 출시 점검)
-  const RAW=[[/^pb-(music|sfx|vibe|cards)$/, /^(on|off)$/], [/^pb-vol$/, /^(low|mid|high)$/], [/^pb-sink$/, /^(normal|slow|off)$/], [/^pb-lang$/, /^(en|ko)$/],
+  const RAW=[[/^pb-(music|sfx|vibe|cards)$/, /^(on|off)$/], [/^pb-vol$/, /^(low|mid|high)$/], [/^pb-sink$/, /^(normal|slow|off|easy|hard|vhard)$/], [/^pb-lang$/, /^(en|ko)$/],
     [/^pb-(tut|help)-[a-z0-9]{1,16}$/, /^1$/], [/^pb-tut-soft$/, /^[0-9]$/]];   // tut-soft는 남은 안내 횟수(숫자)
   const rawOk=(k,v)=>typeof v==='string' && RAW.some(([kr,vr])=>kr.test(k) && vr.test(v));
   function rawNow(){ const o={}; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i), v=localStorage.getItem(k); if(rawOk(k,v)) o[k]=v; } return o; }

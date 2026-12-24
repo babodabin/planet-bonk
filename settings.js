@@ -18,9 +18,9 @@
   const VOLS=['low','mid','high'];
   function volume(){ try{ const v=localStorage.getItem('pb-vol'); return VOLS.includes(v) ? v : 'low'; }catch(e){ return 'low'; } }
 
-  // 가라앉기: 쏠 때마다 행성이 내려오는 정도를 고름 (기본 NORMAL)
-  const SINKS=['normal','slow','off'];
-  function sinking(){ try{ const v=localStorage.getItem('pb-sink'); return SINKS.includes(v) ? v : 'normal'; }catch(e){ return 'normal'; } }
+  // 난이도: 쏠 때마다 중력이 행성을 당기는 정도 (기본 HARD). 예전 설정(normal·slow·off)은 HARD·EASY·EASY로 읽음 (2026-12-25)
+  const SINKS=['easy','hard','vhard'], SINK_LABEL={ easy:'EASY', hard:'HARD', vhard:'VERY HARD' }, SINK_OLD={ normal:'hard', slow:'easy', off:'easy' };
+  function sinking(){ try{ const v=localStorage.getItem('pb-sink'); return SINKS.includes(v) ? v : SINK_OLD[v]||'hard'; }catch(e){ return 'hard'; } }
 
   const canVibrate = typeof navigator!=='undefined' && typeof navigator.vibrate==='function';
   function vibrate(pattern){
@@ -125,12 +125,12 @@
     });
     vr.append(vn, vb); list.insertBefore(vr, list.children[2]||null);
     const sr=document.createElement('div'); sr.className='jpi-row';
-    const sn=document.createElement('span'); sn.textContent='Planets sink';
-    const sb=document.createElement('button'); sb.className='jpi-toggle'; sb.textContent=sinking().toUpperCase();
+    const sn=document.createElement('span'); sn.textContent='Difficulty';
+    const sb=document.createElement('button'); sb.className='jpi-toggle'; sb.textContent=SINK_LABEL[sinking()];
     sb.addEventListener('click', ()=>{
       const v=SINKS[(SINKS.indexOf(sinking())+1)%SINKS.length];
       try{ localStorage.setItem('pb-sink', v); }catch(e){}
-      sb.textContent=v.toUpperCase();
+      sb.textContent=SINK_LABEL[v];
       if(onChange) onChange('sinking', v);
     });
     sr.append(sn, sb); list.insertBefore(sr, vr.nextSibling);
